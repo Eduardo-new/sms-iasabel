@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SMS IASABEL — Plataforma de Seguridad Operacional</title>
+  <link rel="icon" type="image/png" href="assets/logo-aijl.png" />
+  <meta name="description" content="Sistema de Gestión de la Seguridad Operacional (SMS) para IASABEL — Aeropuerto Internacional Jacinto Lara, Barquisimeto, Estado Lara." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+
+  <!-- Librerías aprobadas en la Lista de Materiales y Componentes (Cap. III, pág. 26) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body>
+  <!-- Contenedor global de alertas Toast -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- ===================================================================== -->
+  <!-- PANTALLA 1: INICIO DE SESIÓN (Módulo 1 — RF-11 / RNF-01 / P-01)       -->
+  <!-- ===================================================================== -->
+  <section id="auth-screen" class="auth-screen">
+    <div class="auth-layout">
+      <div class="auth-hero">
+        <div class="auth-brand-row">
+          <div class="logo-card-hero">
+            <img src="assets/logo-aijl.png" alt="Logo Aeropuerto Internacional Jacinto Lara (AIJL)" />
+          </div>
+          <div>
+            <div class="brand-badge">
+              <span>SMS · IASABEL</span>
+            </div>
+            <div class="brand-code">Aeropuerto Internacional Jacinto Lara · SVBM</div>
+          </div>
+        </div>
+        <h1>Sistema de Gestión de la Seguridad Operacional</h1>
+        <p class="auth-subtitle">
+          Instituto Autónomo de Servicios de Aeropuertos Bolivarianos del Estado Lara —
+          <strong>Aeropuerto Internacional Jacinto Lara (SVBM)</strong>, Barquisimeto.
+        </p>
+
+        <div class="auth-standards">
+          <div class="standard-pill">OACI Anexo 19 / Doc 9859</div>
+          <div class="standard-pill">RAV 5 — SMS</div>
+          <div class="standard-pill">RAV 139 — Aeródromos</div>
+        </div>
+
+        <ul class="auth-features">
+          <li>Registro digital de peligros, incidentes y condiciones inseguras desde PC o móvil.</li>
+          <li>Evaluación automatizada mediante la Matriz de Probabilidad y Severidad OACI 5×5.</li>
+          <li>Seguimiento trazable de acciones correctivas, evidencias e indicadores SPI para el INAC.</li>
+        </ul>
+      </div>
+
+      <div class="auth-card">
+        <div id="mode-banner-login" class="mode-pill"></div>
+        <h2>Iniciar sesión</h2>
+        <p class="muted">Ingrese con su correo institucional y contraseña asignada.</p>
+
+        <form id="login-form" novalidate>
+          <div class="form-group">
+            <label for="login-email">Correo institucional</label>
+            <input type="email" id="login-email" placeholder="usuario@iasabel.gob.ve" required autocomplete="username" />
+          </div>
+          <div class="form-group">
+            <label for="login-password">Contraseña</label>
+            <input type="password" id="login-password" placeholder="••••••••" required autocomplete="current-password" />
+          </div>
+          <div id="login-error" class="inline-alert error hidden"></div>
+          <button type="submit" class="btn btn-primary btn-block" id="btn-login">
+            Ingresar a la plataforma
+          </button>
+        </form>
+
+        <div class="auth-links">
+          <button type="button" class="btn-link" id="btn-forgot-password">¿Olvidó su contraseña?</button>
+        </div>
+
+        <!-- Panel de accesos rápidos visible únicamente en Modo Demo -->
+        <div id="demo-accounts-box" class="demo-accounts-box hidden">
+          <div class="demo-box-header">
+            <strong>Cuentas de prueba (Modo Demo — los 5 roles)</strong>
+            <span class="muted">Clave: <code>Iasabel2026*</code></span>
+          </div>
+          <div id="demo-accounts-list" class="demo-accounts-list"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- PANTALLA 2: APLICACIÓN PRINCIPAL (7 MÓDULOS + ADMIN)                  -->
+  <!-- ===================================================================== -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- Overlay móvil para menú lateral -->
+    <div id="sidebar-overlay" class="sidebar-overlay hidden"></div>
+
+    <!-- Barra lateral de navegación -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-brand">
+          <div class="brand-logo-box">
+            <img src="assets/logo-aijl.png" alt="AIJL" />
+          </div>
+          <div>
+            <div class="brand-title">SMS IASABEL</div>
+            <div class="brand-sub">AIJL · SVBM Barquisimeto</div>
+          </div>
+        </div>
+        <button id="btn-close-sidebar" class="icon-btn mobile-only" aria-label="Cerrar menú">✕</button>
+      </div>
+
+      <nav id="sidebar-nav" class="sidebar-nav">
+        <!-- Generado dinámicamente según permisos del rol -->
+      </nav>
+
+      <div class="sidebar-footer">
+        <div id="sidebar-mode-badge" class="sidebar-mode"></div>
+        <div id="demo-role-switcher" class="demo-switcher hidden">
+          <label for="quick-role-select">Cambiar rol (Demo):</label>
+          <select id="quick-role-select"></select>
+          <button type="button" id="btn-reset-demo" class="btn btn-xs btn-outline-light">Restaurar datos demo</button>
+        </div>
+        <div class="user-card">
+          <div class="user-avatar" id="user-avatar">U</div>
+          <div class="user-info">
+            <div class="user-name" id="user-name">Usuario</div>
+            <div class="user-role" id="user-role">Rol</div>
+          </div>
+        </div>
+        <button type="button" id="btn-logout" class="btn btn-outline-light btn-block btn-sm">
+          Cerrar sesión
+        </button>
+      </div>
+    </aside>
+
+    <!-- Área de contenido principal -->
+    <div class="main-wrapper">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="btn-open-sidebar" class="icon-btn mobile-only" aria-label="Abrir menú">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+            </svg>
+          </button>
+          <div>
+            <h1 id="page-title" class="page-title">Panel de Control SMS</h1>
+            <p id="page-subtitle" class="page-subtitle">Aeropuerto Internacional Jacinto Lara — RAV 5 / RAV 139</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" id="btn-top-notif" class="btn btn-ghost btn-sm notif-btn" title="Notificaciones">
+            <span>🔔</span>
+            <span id="notif-badge" class="notif-count hidden">0</span>
+          </button>
+          <button type="button" id="btn-top-new-report" class="btn btn-amber btn-sm hidden">
+            + Nuevo reporte
+          </button>
+        </div>
+      </header>
+
+      <main class="main-content">
+        <!-- =============================================================== -->
+        <!-- VISTA: PANEL DE INDICADORES SPI (Módulo 6)                      -->
+        <!-- =============================================================== -->
+        <section id="view-dashboard" class="view hidden">
+          <div class="kpi-grid" id="kpi-grid"></div>
+
+          <div class="charts-grid">
+            <div class="card chart-card">
+              <div class="card-header">
+                <h3>Reportes por mes</h3>
+                <span class="muted">Evolución temporal de sucesos</span>
+              </div>
+              <div class="chart-box"><canvas id="chart-por-mes"></canvas></div>
+            </div>
+
+            <div class="card chart-card">
+              <div class="card-header">
+                <h3>Distribución por nivel de riesgo</h3>
+                <span class="muted">Matriz OACI (Doc 9859)</span>
+              </div>
+              <div class="chart-box"><canvas id="chart-riesgos"></canvas></div>
+            </div>
+
+            <div class="card chart-card">
+              <div class="card-header">
+                <h3>Reportes por área del aeródromo</h3>
+                <span class="muted">Focos de atención operacional</span>
+              </div>
+              <div class="chart-box"><canvas id="chart-areas"></canvas></div>
+            </div>
+
+            <div class="card chart-card">
+              <div class="card-header">
+                <h3>Reportes por tipo de suceso</h3>
+                <span class="muted">Clasificación SMS</span>
+              </div>
+              <div class="chart-box"><canvas id="chart-tipos"></canvas></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Casos recientes y prioridad de atención</h3>
+                <span class="muted">Últimos sucesos registrados en el aeródromo</span>
+              </div>
+              <div class="btn-group">
+                <button type="button" class="btn btn-outline btn-sm" id="btn-dash-export-pdf">Exportar SPI (PDF)</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-dash-export-xlsx">Exportar (Excel)</button>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Código</th>
+                    <th>Fecha</th>
+                    <th>Área</th>
+                    <th>Tipo</th>
+                    <th>Riesgo OACI</th>
+                    <th>Estado</th>
+                    <th>Acción</th>
+                  </tr>
+                </thead>
+                <tbody id="dashboard-recent-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- VISTA: FORMULARIO DE REPORTE DE SUCESOS (Módulo 2 — RF-01..03)  -->
+        <!-- =============================================================== -->
+        <section id="view-nuevo-reporte" class="view hidden">
+          <div class="card form-card-centered">
+            <div class="card-header">
+              <div>
+                <h3>Registrar peligro, incidente o condición insegura</h3>
+                <span class="muted">Formulario ágil diseñado para completarse en menos de 5 minutos (RNF-03)</span>
+              </div>
+              <span class="badge badge-info">Código automático SMS</span>
+            </div>
+
+            <form id="form-nuevo-reporte" novalidate>
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="rep-fecha">Fecha y hora del suceso <span class="req">*</span></label>
+                  <input type="datetime-local" id="rep-fecha" required />
+                </div>
+
+                <div class="form-group">
+                  <label for="rep-area">Área del aeródromo <span class="req">*</span></label>
+                  <select id="rep-area" required>
+                    <option value="">— Seleccione un área —</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label for="rep-tipo">Tipo de suceso <span class="req">*</span></label>
+                  <select id="rep-tipo" required>
+                    <option value="">— Seleccione tipo de suceso —</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label for="rep-ubicacion">Ubicación específica (opcional)</label>
+                  <input type="text" id="rep-ubicacion" placeholder="Ej.: Puesto 3 de plataforma, cabecera 09, calle Alfa..." />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="rep-descripcion">Descripción detallada del suceso <span class="req">*</span></label>
+                <textarea id="rep-descripcion" rows="4" placeholder="Describa qué observó, condiciones del entorno, equipos involucrados y si se tomó alguna acción inmediata..." required></textarea>
+                <small class="help-text">Mínimo 10 caracteres. Sea lo más claro posible para agilizar la evaluación de riesgos.</small>
+              </div>
+
+              <div class="form-group">
+                <label for="rep-fotos">Evidencias fotográficas o documentos (opcional)</label>
+                <div class="file-dropzone">
+                  <input type="file" id="rep-fotos" accept="image/*,.pdf" multiple capture="environment" />
+                  <p class="muted">Toque para tomar una fotografía desde su teléfono o seleccionar archivos (JPG, PNG, WEBP, PDF).</p>
+                </div>
+                <div id="rep-fotos-preview" class="preview-grid"></div>
+              </div>
+
+              <div class="confidential-box">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="rep-confidencial" />
+                  <span>
+                    <strong>Enviar como reporte confidencial (RF-03)</strong><br />
+                    <small class="muted">Su identidad permanecerá oculta ante otros usuarios. Solo usted podrá ver que el reporte es suyo y recibir seguimiento.</small>
+                  </span>
+                </label>
+              </div>
+
+              <div id="rep-form-error" class="inline-alert error hidden"></div>
+
+              <div class="form-actions">
+                <button type="reset" class="btn btn-outline">Limpiar formulario</button>
+                <button type="submit" class="btn btn-primary" id="btn-submit-reporte">
+                  Enviar reporte a Seguridad Operacional
+                </button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- VISTA: BANDEJA DE REPORTES Y EVALUACIÓN (Módulos 2 y 3)         -->
+        <!-- =============================================================== -->
+        <section id="view-reportes" class="view hidden">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 id="reportes-view-title">Bandeja de Reportes SMS</h3>
+                <span class="muted" id="reportes-view-sub">Seguimiento integral desde la recepción hasta el cierre</span>
+              </div>
+              <div class="filters-inline">
+                <input type="search" id="filtro-rep-texto" placeholder="Buscar código o descripción..." />
+                <select id="filtro-rep-estado">
+                  <option value="">Todos los estados</option>
+                  <option value="abierto">Abierto</option>
+                  <option value="en_evaluacion">En evaluación</option>
+                  <option value="en_mitigacion">En mitigación</option>
+                  <option value="cerrado">Cerrado</option>
+                </select>
+                <select id="filtro-rep-riesgo">
+                  <option value="">Todos los riesgos</option>
+                  <option value="Intolerable">Intolerable</option>
+                  <option value="Tolerable">Tolerable</option>
+                  <option value="Aceptable">Aceptable</option>
+                  <option value="sin_evaluar">Sin evaluar</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Código</th>
+                    <th>Fecha</th>
+                    <th>Área / Tipo</th>
+                    <th>Reportante</th>
+                    <th>Riesgo OACI</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                    <th>Gestión</th>
+                  </tr>
+                </thead>
+                <tbody id="reportes-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- VISTA: ACCIONES CORRECTIVAS Y PREVENTIVAS (Módulo 4 — RF-05)    -->
+        <!-- =============================================================== -->
+        <section id="view-acciones" class="view hidden">
+          <div id="acciones-vencidas-banner" class="inline-alert warning hidden"></div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Seguimiento de Acciones Correctivas y Preventivas</h3>
+                <span class="muted">Control de responsables, fechas límite, alertas de vencimiento y evidencias de cierre</span>
+              </div>
+              <div class="filters-inline">
+                <select id="filtro-acc-estado">
+                  <option value="">Todos los estados</option>
+                  <option value="vencida">Vencidas (alerta)</option>
+                  <option value="pendiente">Pendiente</option>
+                  <option value="en_progreso">En progreso</option>
+                  <option value="cumplida">Cumplida</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Reporte</th>
+                    <th>Tipo</th>
+                    <th>Descripción de la medida</th>
+                    <th>Responsable</th>
+                    <th>Fecha límite</th>
+                    <th>Estado</th>
+                    <th>Gestión</th>
+                  </tr>
+                </thead>
+                <tbody id="acciones-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- VISTA: NOTIFICACIONES (Módulo 5 — RF-07 / P-06)                 -->
+        <!-- =============================================================== -->
+        <section id="view-notificaciones" class="view hidden">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Centro de Notificaciones y Correos Automáticos</h3>
+                <span class="muted">Registro trazable de avisos enviados al Oficial SMS, Responsables y Reportantes</span>
+              </div>
+            </div>
+            <div id="notificaciones-list" class="notif-list"></div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- VISTA: HISTORIAL, AUDITORÍA Y EXPORTACIÓN INAC (Módulo 7)       -->
+        <!-- =============================================================== -->
+        <section id="view-historial" class="view hidden">
+          <div class="tabs-bar">
+            <button type="button" class="tab-btn active" data-hist-tab="reportes">Historial y Exportación INAC</button>
+            <button type="button" class="tab-btn" data-hist-tab="auditoria" id="tab-btn-auditoria">Registro de Auditoría Inmutable</button>
+          </div>
+
+          <div id="hist-panel-reportes" class="card">
+            <div class="card-header">
+              <div>
+                <h3>Historial de Reportes de Seguridad Operacional</h3>
+                <span class="muted">Filtre por fecha, área, tipo y nivel de riesgo para generar informes de inspección (RF-09 / RF-10)</span>
+              </div>
+              <div class="btn-group">
+                <button type="button" class="btn btn-success btn-sm" id="btn-export-excel">Descargar Excel (.xlsx)</button>
+                <button type="button" class="btn btn-danger btn-sm" id="btn-export-pdf">Descargar PDF (INAC)</button>
+              </div>
+            </div>
+
+            <div class="filters-grid">
+              <div class="form-group">
+                <label for="hist-desde">Desde</label>
+                <input type="date" id="hist-desde" />
+              </div>
+              <div class="form-group">
+                <label for="hist-hasta">Hasta</label>
+                <input type="date" id="hist-hasta" />
+              </div>
+              <div class="form-group">
+                <label for="hist-area">Área</label>
+                <select id="hist-area"><option value="">Todas</option></select>
+              </div>
+              <div class="form-group">
+                <label for="hist-tipo">Tipo de suceso</label>
+                <select id="hist-tipo"><option value="">Todos</option></select>
+              </div>
+              <div class="form-group">
+                <label for="hist-riesgo">Nivel de riesgo</label>
+                <select id="hist-riesgo">
+                  <option value="">Todos</option>
+                  <option value="Intolerable">Intolerable</option>
+                  <option value="Tolerable">Tolerable</option>
+                  <option value="Aceptable">Aceptable</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="hist-estado">Estado</label>
+                <select id="hist-estado">
+                  <option value="">Todos</option>
+                  <option value="abierto">Abierto</option>
+                  <option value="en_evaluacion">En evaluación</option>
+                  <option value="en_mitigacion">En mitigación</option>
+                  <option value="cerrado">Cerrado</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Código</th>
+                    <th>Fecha</th>
+                    <th>Área</th>
+                    <th>Tipo</th>
+                    <th>Descripción</th>
+                    <th>Índice / Nivel</th>
+                    <th>Estado</th>
+                    <th>Detalle</th>
+                  </tr>
+                </thead>
+                <tbody id="historial-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="hist-panel-auditoria" class="card hidden">
+            <div class="card-header">
+              <div>
+                <h3>Registro de Auditoría del Sistema (RNF-02 / Prueba P-08)</h3>
+                <span class="muted">Cada creación, modificación o cierre queda registrado automáticamente con valor anterior, valor nuevo, usuario y fecha.</span>
+              </div>
+              <select id="filtro-audit-tabla">
+                <option value="">Todas las tablas</option>
+                <option value="reportes">reportes</option>
+                <option value="evaluaciones_riesgo">evaluaciones_riesgo</option>
+                <option value="acciones_correctivas">acciones_correctivas</option>
+                <option value="perfiles">perfiles</option>
+              </select>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Fecha y hora</th>
+                    <th>Tabla</th>
+                    <th>Acción</th>
+                    <th>Usuario</th>
+                    <th>Valor anterior</th>
+                    <th>Valor nuevo</th>
+                  </tr>
+                </thead>
+                <tbody id="auditoria-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- VISTA: ADMINISTRACIÓN DE USUARIOS Y CATÁLOGOS (RF-11)           -->
+        <!-- =============================================================== -->
+        <section id="view-admin" class="view hidden">
+          <div class="admin-grid">
+            <div class="card">
+              <div class="card-header">
+                <h3>Usuarios y Roles del Sistema</h3>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-open-new-user">+ Nuevo usuario</button>
+              </div>
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Nombre / Cargo</th>
+                      <th>Correo</th>
+                      <th>Rol</th>
+                      <th>Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody id="admin-users-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="stack-gap">
+              <div class="card">
+                <div class="card-header">
+                  <h3>Áreas del Aeródromo</h3>
+                </div>
+                <form id="form-new-area" class="inline-form">
+                  <input type="text" id="new-area-nombre" placeholder="Nombre del área" required />
+                  <input type="text" id="new-area-desc" placeholder="Descripción breve" />
+                  <button type="submit" class="btn btn-primary btn-sm">Agregar</button>
+                </form>
+                <ul id="admin-areas-list" class="catalog-list"></ul>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <h3>Tipos de Suceso</h3>
+                </div>
+                <form id="form-new-tipo" class="inline-form">
+                  <input type="text" id="new-tipo-nombre" placeholder="Tipo de suceso" required />
+                  <input type="text" id="new-tipo-desc" placeholder="Descripción breve" />
+                  <button type="submit" class="btn btn-primary btn-sm">Agregar</button>
+                </form>
+                <ul id="admin-tipos-list" class="catalog-list"></ul>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: FICHA DEL CASO (Evaluación OACI, Acciones, Evidencias, Cierre) -->
+  <!-- ===================================================================== -->
+  <div id="modal-caso" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-modal="modal-caso"></div>
+    <div class="modal-dialog modal-xl">
+      <div class="modal-header">
+        <div>
+          <h2 id="modal-caso-titulo">Ficha del Caso</h2>
+          <p id="modal-caso-sub" class="muted"></p>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="modal-caso" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="modal-caso-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: ACTUALIZAR ACCIÓN CORRECTIVA (Responsable / Oficial)           -->
+  <!-- ===================================================================== -->
+  <div id="modal-accion" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-modal="modal-accion"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2>Actualizar Acción Correctiva</h2>
+        <button type="button" class="icon-btn" data-close-modal="modal-accion" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="modal-accion-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: NUEVO USUARIO (Administrador)                                  -->
+  <!-- ===================================================================== -->
+  <div id="modal-user" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-modal="modal-user"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2>Registrar Nuevo Usuario</h2>
+        <button type="button" class="icon-btn" data-close-modal="modal-user" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="form-create-user">
+          <div class="form-group">
+            <label for="nu-nombre">Nombre completo *</label>
+            <input type="text" id="nu-nombre" required />
+          </div>
+          <div class="form-group">
+            <label for="nu-cargo">Cargo *</label>
+            <input type="text" id="nu-cargo" placeholder="Ej.: Técnico de Plataforma" required />
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="nu-correo">Correo institucional *</label>
+              <input type="email" id="nu-correo" required />
+            </div>
+            <div class="form-group">
+              <label for="nu-pass">Contraseña inicial *</label>
+              <input type="password" id="nu-pass" value="Iasabel2026*" required minlength="6" />
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="nu-rol">Rol *</label>
+              <select id="nu-rol" required>
+                <option value="reportante">Reportante</option>
+                <option value="oficial_sms">Oficial de Seguridad Operacional</option>
+                <option value="responsable">Responsable de Acción</option>
+                <option value="gerencia">Gerencia (solo lectura)</option>
+                <option value="administrador">Administrador</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="nu-area">Área asignada</label>
+              <select id="nu-area"></select>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-outline" data-close-modal="modal-user">Cancelar</button>
+            <button type="submit" class="btn btn-primary">Crear usuario</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: RECUPERAR CONTRASEÑA                                           -->
+  <!-- ===================================================================== -->
+  <div id="modal-forgot" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-modal="modal-forgot"></div>
+    <div class="modal-dialog modal-sm">
+      <div class="modal-header">
+        <h2>Recuperar contraseña</h2>
+        <button type="button" class="icon-btn" data-close-modal="modal-forgot" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="form-forgot">
+          <div class="form-group">
+            <label for="forgot-email">Correo institucional registrado</label>
+            <input type="email" id="forgot-email" placeholder="usuario@iasabel.gob.ve" required />
+          </div>
+          <div id="forgot-msg" class="inline-alert hidden"></div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-outline" data-close-modal="modal-forgot">Cerrar</button>
+            <button type="submit" class="btn btn-primary">Enviar instrucciones</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

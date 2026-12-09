@@ -1,0 +1,16 @@
+# Archivos del sistema operativo y editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+
+# Variables de entorno locales (Supabase / Resend secrets)
+.env
+.env.local
+.env.*.local
+supabase/.temp/
+supabase/.branches/
+
+# Logs
+*.log
