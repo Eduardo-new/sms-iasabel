@@ -14,9 +14,9 @@ export const APP_CONFIG = {
   AIRPORT: "Aeropuerto Internacional Jacinto Lara — Barquisimeto, Estado Lara",
   NORMATIVE_REF: "RAV 5 · RAV 139 · OACI Anexo 19 / Doc 9859",
 
-  // === CREDENCIALES DE SUPABASE (rellenar para producción / nube) ===
-  SUPABASE_URL: "",
-  SUPABASE_ANON_KEY: "",
+  // === CREDENCIALES DE SUPABASE (Proyecto SMS-IASABEL en producción/nube) ===
+  SUPABASE_URL: "https://tximffqkqyasyjllchyj.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_P-WkUF9cki6cTZMWg501Ww_0x9Uumx8",
 
   // Bucket privado para evidencias fotográficas y documentos
   STORAGE_BUCKET: "evidencias",

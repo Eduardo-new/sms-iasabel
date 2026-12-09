@@ -224,17 +224,34 @@ async function enterApp(user) {
 }
 
 async function refreshAllData() {
-  const [catalogs, reportes, notificaciones, auditoria] = await Promise.all([
+  const results = await Promise.allSettled([
     DataService.getCatalogs(),
     DataService.getReportes(state.user),
     DataService.getNotificaciones(state.user),
     DataService.getAuditoria(state.user),
   ]);
 
-  state.catalogs = catalogs;
-  state.reportes = reportes;
-  state.notificaciones = notificaciones;
-  state.auditoria = auditoria;
+  if (results[0].status === "fulfilled") {
+    state.catalogs = results[0].value;
+  } else {
+    console.error("Error cargando catálogos:", results[0].reason);
+    showToast("Error cargando catálogos: " + (results[0].reason?.message || ""), "error");
+  }
+
+  if (results[1].status === "fulfilled") {
+    state.reportes = results[1].value;
+  } else {
+    console.error("Error cargando reportes:", results[1].reason);
+    showToast("Error cargando reportes: " + (results[1].reason?.message || ""), "error");
+  }
+
+  if (results[2].status === "fulfilled") {
+    state.notificaciones = results[2].value;
+  }
+
+  if (results[3].status === "fulfilled") {
+    state.auditoria = results[3].value;
+  }
 
   populateCatalogSelects();
   renderSidebarNav();

@@ -3,7 +3,7 @@
 -- Seguridad a nivel de fila (Row Level Security) por los 5 roles (RNF-01 / P-07)
 -- ============================================================================
 
--- Función auxiliar para obtener el rol del usuario autenticado sin recursión RLS
+-- Funciones auxiliares SECURITY DEFINER para evitar recursión cruzada en RLS
 CREATE OR REPLACE FUNCTION public.obtener_mi_rol()
 RETURNS rol_usuario
 LANGUAGE sql
@@ -12,6 +12,34 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
     SELECT rol FROM public.perfiles WHERE id = auth.uid() AND activo = TRUE LIMIT 1;
+$$;
+
+CREATE OR REPLACE FUNCTION public.es_responsable_de_reporte(p_reporte_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT EXISTS (
+        SELECT 1 FROM public.acciones_correctivas ac
+        WHERE ac.reporte_id = p_reporte_id
+          AND ac.responsable_id = auth.uid()
+    );
+$$;
+
+CREATE OR REPLACE FUNCTION public.es_reportante_de_reporte(p_reporte_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT EXISTS (
+        SELECT 1 FROM public.reportes r
+        WHERE r.id = p_reporte_id
+          AND r.reportante_id = auth.uid()
+    );
 $$;
 
 -- Activar RLS en todas las tablas del sistema
@@ -24,6 +52,7 @@ ALTER TABLE public.acciones_correctivas ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.evidencias ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notificaciones ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.auditoria ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.secuencia_reportes ENABLE ROW LEVEL SECURITY;
 
 -- ----------------------------------------------------------------------------
 -- Catálogos: areas y tipos_suceso
@@ -77,11 +106,7 @@ CREATE POLICY "reportes_select_por_rol" ON public.reportes
         OR reportante_id = auth.uid()
         OR (
             public.obtener_mi_rol() = 'responsable'
-            AND EXISTS (
-                SELECT 1 FROM public.acciones_correctivas ac
-                WHERE ac.reporte_id = reportes.id
-                  AND ac.responsable_id = auth.uid()
-            )
+            AND public.es_responsable_de_reporte(reportes.id)
         )
     );
 
@@ -126,11 +151,7 @@ CREATE POLICY "acciones_select_por_rol" ON public.acciones_correctivas
     USING (
         public.obtener_mi_rol() IN ('oficial_sms', 'gerencia', 'administrador')
         OR responsable_id = auth.uid()
-        OR EXISTS (
-            SELECT 1 FROM public.reportes r
-            WHERE r.id = acciones_correctivas.reporte_id
-              AND r.reportante_id = auth.uid()
-        )
+        OR public.es_reportante_de_reporte(acciones_correctivas.reporte_id)
     );
 
 DROP POLICY IF EXISTS "acciones_insert_oficial" ON public.acciones_correctivas;
@@ -214,3 +235,9 @@ REVOKE EXECUTE ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authentic
 
 REVOKE EXECUTE ON FUNCTION public.obtener_mi_rol() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.obtener_mi_rol() TO authenticated;
+
+REVOKE EXECUTE ON FUNCTION public.es_responsable_de_reporte(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.es_responsable_de_reporte(UUID) TO authenticated;
+
+REVOKE EXECUTE ON FUNCTION public.es_reportante_de_reporte(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.es_reportante_de_reporte(UUID) TO authenticated;
