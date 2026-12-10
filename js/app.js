@@ -84,8 +84,37 @@ function renderEstadoAccionBadge(accion) {
 // ============================================================================
 // Inicialización y Autenticación (Módulo 1)
 // ============================================================================
+function startAviationClock() {
+  const loginClock = document.getElementById("aviation-clock");
+  const topbarClock = document.getElementById("topbar-clock-text");
+  const update = () => {
+    const now = new Date();
+    const vet = now.toLocaleTimeString("es-VE", {
+      timeZone: "America/Caracas",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+    const utcH = String(now.getUTCHours()).padStart(2, "0");
+    const utcM = String(now.getUTCMinutes()).padStart(2, "0");
+    const text = `VET ${vet} · UTC ${utcH}:${utcM}Z`;
+    if (loginClock) loginClock.textContent = text;
+    if (topbarClock) topbarClock.textContent = text;
+  };
+  update();
+  setInterval(update, 15000);
+}
+
+function restoreSidebarPreference() {
+  const shell = document.getElementById("app-shell");
+  if (!shell) return;
+  const saved = localStorage.getItem("sms_sidebar_collapsed") === "true";
+  shell.classList.toggle("sidebar-collapsed", saved);
+}
+
 async function init() {
   bindStaticEvents();
+  startAviationClock();
   renderModeIndicators();
 
   try {
@@ -109,14 +138,21 @@ function renderModeIndicators() {
 
   if (isDemo) {
     loginBanner.className = "mode-pill demo";
-    loginBanner.textContent = "Modo Demo Integrado (sin credenciales Supabase aún)";
-    sidebarBadge.textContent = "⚡ Modo Demo Local (persistente)";
+    loginBanner.textContent = "Entorno de Demostración Local";
+    sidebarBadge.classList.remove("hidden");
+    sidebarBadge.textContent = "⚡ Entorno Demo Local";
     demoBox.classList.remove("hidden");
     renderDemoLoginButtons();
   } else {
-    loginBanner.className = "mode-pill live";
-    loginBanner.textContent = "Conectado a Supabase PostgreSQL en la nube";
-    sidebarBadge.textContent = "☁️ Conectado a Supabase";
+    loginBanner.className = "mode-pill auth-secure";
+    loginBanner.innerHTML = `
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2">
+        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+        <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+      </svg>
+      <span>Acceso Restringido · Personal Autorizado</span>
+    `;
+    sidebarBadge.classList.add("hidden");
     demoBox.classList.add("hidden");
   }
 }
@@ -172,10 +208,25 @@ function showAuthScreen() {
   renderModeIndicators();
 }
 
-async function enterApp(user) {
+async function enterApp(user, withTransition = false) {
   state.user = user;
-  document.getElementById("auth-screen").classList.add("hidden");
-  document.getElementById("app-shell").classList.remove("hidden");
+  const authScreen = document.getElementById("auth-screen");
+  const appShell = document.getElementById("app-shell");
+
+  restoreSidebarPreference();
+
+  if (withTransition && !authScreen.classList.contains("hidden")) {
+    authScreen.classList.add("auth-leaving");
+    await new Promise((r) => setTimeout(r, 240));
+    authScreen.classList.remove("auth-leaving");
+  }
+
+  authScreen.classList.add("hidden");
+  appShell.classList.remove("hidden");
+  if (withTransition) {
+    appShell.classList.add("app-entering");
+    setTimeout(() => appShell.classList.remove("app-entering"), 380);
+  }
 
   // Perfil en sidebar
   const roleInfo = ROLES_INFO[user.rol] || { label: user.rol };
@@ -323,8 +374,8 @@ function renderSidebarNav() {
   nav.innerHTML = items
     .map(
       (it) => `
-      <button type="button" class="nav-item ${state.activeView === it.id ? "active" : ""}" data-view="${it.id}">
-        <span class="nav-item-left"><span>${it.icon}</span><span>${escapeHTML(it.label)}</span></span>
+      <button type="button" class="nav-item ${state.activeView === it.id ? "active" : ""}" data-view="${it.id}" title="${escapeHTML(it.label)}">
+        <span class="nav-item-left"><span aria-hidden="true">${it.icon}</span><span class="nav-label">${escapeHTML(it.label)}</span></span>
         ${it.badge ? `<span class="nav-pill ${it.alert ? "alert" : ""}">${it.badge}</span>` : ""}
       </button>
     `
@@ -445,15 +496,19 @@ function renderDashboard() {
     </div>
     <div class="kpi-card success">
       <div class="kpi-label">Cierre a Tiempo (SPI)</div>
-      <div class="kpi-value">${spi.porcentajeATiempo}%</div>
-      <div class="kpi-foot">${spi.cumplidasATiempo} de ${spi.totalAcciones} cumplidas en plazo</div>
+      <div class="kpi-value">${spi.porcentajeATiempo === null ? "—" : `${spi.porcentajeATiempo}%`}</div>
+      <div class="kpi-foot">${
+        spi.totalAcciones > 0
+          ? `${spi.cumplidasATiempo} de ${spi.totalAcciones} cumplidas en plazo`
+          : "Sin acciones registradas aún"
+      }</div>
     </div>
   `;
 
   const tbody = document.getElementById("dashboard-recent-tbody");
   const recent = state.reportes.slice(0, 6);
   if (recent.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" class="muted">No hay reportes registrados aún.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" class="muted">Sin reportes registrados en el período. Utilice <strong>+ Nuevo reporte</strong> para registrar el primer suceso operacional.</td></tr>`;
     return;
   }
 
@@ -491,7 +546,7 @@ function renderReportesTable() {
     ? "Mis Reportes de Seguridad Operacional"
     : "Bandeja de Reportes SMS";
   document.getElementById("reportes-view-sub").textContent = isReportante
-    ? "Solo visualiza sus propios reportes registrados (Seguridad RLS — P-07)"
+    ? "Consulta privada del estado y seguimiento de sus reportes enviados"
     : "Seleccione un caso para evaluar riesgo (Matriz OACI), asignar acciones o cerrar";
 
   const filtered = state.reportes.filter((r) => {
@@ -632,7 +687,7 @@ function openCaseModal(reporteId) {
         <div class="meta-item"><small>Estado actual</small>${renderEstadoReporteBadge(r.estado)}</div>
         <div class="meta-item"><small>Nivel de riesgo OACI</small>${renderRiskBadge(r.indice_riesgo, r.tolerabilidad)}</div>
         <div class="meta-item"><small>Ubicación específica</small><strong>${escapeHTML(r.ubicacion_especifica || "No indicada")}</strong></div>
-        <div class="meta-item"><small>Confidencialidad</small><strong>${r.es_confidencial ? "Confidencial (RF-03)" : "Estándar"}</strong></div>
+        <div class="meta-item"><small>Confidencialidad</small><strong>${r.es_confidencial ? "Confidencial" : "Estándar"}</strong></div>
       </div>
       <h4>Descripción del suceso</h4>
       <p style="margin:0 0 12px;">${escapeHTML(r.descripcion)}</p>
@@ -641,7 +696,7 @@ function openCaseModal(reporteId) {
     </div>
 
     <div class="case-section">
-      <h4>Módulo 3: Evaluación de Riesgos — Matriz OACI (Doc 9859)</h4>
+      <h4>Evaluación de Riesgos — Matriz OACI (Doc 9859)</h4>
       ${
         canManage && r.estado !== "cerrado"
           ? `
@@ -676,7 +731,7 @@ function openCaseModal(reporteId) {
             </div>
             <div class="form-actions">
               <button type="submit" class="btn btn-primary btn-sm">
-                ${r.evaluacion ? "Actualizar evaluación (registra auditoría)" : "Guardar evaluación de riesgo"}
+                ${r.evaluacion ? "Actualizar evaluación de riesgo" : "Guardar evaluación de riesgo"}
               </button>
             </div>
           </form>
@@ -692,7 +747,7 @@ function openCaseModal(reporteId) {
     </div>
 
     <div class="case-section">
-      <h4>Módulo 4: Acciones Correctivas y Preventivas</h4>
+      <h4>Acciones Correctivas y Preventivas</h4>
       ${accionesHtml}
 
       ${
@@ -746,7 +801,7 @@ function openCaseModal(reporteId) {
         : canManage
         ? `
         <div class="case-section">
-          <h4>Cierre del Caso (RF-06)</h4>
+          <h4>Cierre del Caso</h4>
           <p class="muted">Al cerrar el caso se valida que todas las acciones estén cumplidas y se notifica automáticamente al reportante.</p>
           <div class="form-group">
             <label for="cierre-notas">Verificación final y notas de cierre</label>
@@ -920,7 +975,7 @@ function renderAccionesTable() {
 
   const tbody = document.getElementById("acciones-tbody");
   if (filtered.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" class="muted">No hay acciones registradas con este filtro.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><div class="empty-state-icon">🛠️</div><strong>Sin acciones correctivas registradas</strong>Las medidas correctivas y preventivas asignadas tras evaluar un riesgo aparecerán aquí con su fecha límite y seguimiento.</div></td></tr>`;
     return;
   }
 
@@ -1037,7 +1092,7 @@ function openAccionModal(accionId) {
 function renderNotificaciones() {
   const container = document.getElementById("notificaciones-list");
   if (state.notificaciones.length === 0) {
-    container.innerHTML = `<p class="muted">No hay notificaciones registradas.</p>`;
+    container.innerHTML = `<div class="empty-state"><div class="empty-state-icon">🔔</div><strong>Sin notificaciones por el momento</strong>Aquí recibirá avisos automáticos cuando ingresen nuevos reportes, se asignen acciones correctivas o cambie el estado de un caso.</div>`;
     return;
   }
 
@@ -1248,21 +1303,40 @@ function closeMobileSidebar() {
 }
 
 function bindStaticEvents() {
-  // Login (Prueba P-01)
+  // Mostrar / ocultar contraseña en el login
+  document.getElementById("btn-toggle-password")?.addEventListener("click", () => {
+    const input = document.getElementById("login-password");
+    const eyeOpen = document.getElementById("eye-icon-open");
+    const eyeClosed = document.getElementById("eye-icon-closed");
+    if (!input) return;
+    const showing = input.type === "text";
+    input.type = showing ? "password" : "text";
+    eyeOpen?.classList.toggle("hidden", !showing);
+    eyeClosed?.classList.toggle("hidden", showing);
+  });
+
+  // Login con estado de carga y transición suave
   document.getElementById("login-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const errBox = document.getElementById("login-error");
+    const btn = document.getElementById("btn-login");
     errBox.classList.add("hidden");
     const email = document.getElementById("login-email").value;
     const pass = document.getElementById("login-password").value;
 
+    btn.disabled = true;
+    btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span> Verificando credenciales...`;
+
     try {
       const user = await DataService.login(email, pass);
-      await enterApp(user);
+      await enterApp(user, true);
       showToast(`Bienvenido(a), ${user.nombre}`, "success");
     } catch (err) {
       errBox.textContent = err.message;
       errBox.classList.remove("hidden");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Ingresar a la plataforma";
     }
   });
 
@@ -1313,13 +1387,34 @@ function bindStaticEvents() {
     showToast("Datos de demostración restaurados.", "success");
   });
 
-  // Sidebar móvil
-  document.getElementById("btn-open-sidebar").addEventListener("click", () => {
-    document.getElementById("sidebar").classList.add("open");
-    document.getElementById("sidebar-overlay").classList.remove("hidden");
+  // Botón único de contraer/expandir barra lateral (PC: icon-rail / Móvil: drawer)
+  document.getElementById("btn-toggle-sidebar")?.addEventListener("click", () => {
+    const isMobile = window.matchMedia("(max-width: 820px)").matches;
+    if (isMobile) {
+      document.getElementById("sidebar").classList.toggle("open");
+      document.getElementById("sidebar-overlay").classList.toggle("hidden");
+    } else {
+      const shell = document.getElementById("app-shell");
+      const collapsed = shell.classList.toggle("sidebar-collapsed");
+      localStorage.setItem("sms_sidebar_collapsed", String(collapsed));
+      // Reajustar gráficos Chart.js tras la animación del sidebar
+      setTimeout(() => window.dispatchEvent(new Event("resize")), 260);
+    }
   });
-  document.getElementById("btn-close-sidebar").addEventListener("click", closeMobileSidebar);
-  document.getElementById("sidebar-overlay").addEventListener("click", closeMobileSidebar);
+  document.getElementById("btn-close-sidebar")?.addEventListener("click", closeMobileSidebar);
+  document.getElementById("sidebar-overlay")?.addEventListener("click", closeMobileSidebar);
+
+  // Botón de actualización manual en vivo
+  document.getElementById("btn-top-refresh")?.addEventListener("click", async () => {
+    const icon = document.getElementById("refresh-icon");
+    icon?.classList.add("spin-anim");
+    try {
+      await refreshAllData();
+      showToast("Datos sincronizados en tiempo real.", "info");
+    } finally {
+      setTimeout(() => icon?.classList.remove("spin-anim"), 450);
+    }
+  });
 
   // Botones topbar
   document.getElementById("btn-top-new-report").addEventListener("click", () => switchView("nuevo-reporte"));

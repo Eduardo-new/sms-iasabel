@@ -489,16 +489,23 @@ export const DataService = {
     for (const file of files) {
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
       const path = `reportes/${nuevo.id}/${Date.now()}_${safeName}`;
-      const { error: upErr } = await sb.storage.from(APP_CONFIG.STORAGE_BUCKET).upload(path, file);
-      if (!upErr) {
-        await sb.from("evidencias").insert({
-          reporte_id: nuevo.id,
-          nombre_archivo: file.name,
-          ruta_storage: path,
-          tipo_mime: file.type,
-          tamano_bytes: file.size,
-          subido_por: currentUser.id,
-        });
+      const { error: upErr } = await sb.storage
+        .from(APP_CONFIG.STORAGE_BUCKET)
+        .upload(path, file, { contentType: file.type || "image/jpeg", upsert: false });
+      if (upErr) {
+        console.error("Error subiendo evidencia a Storage:", upErr);
+        throw new Error(`El reporte ${nuevo.codigo} se guardó, pero falló la subida de "${file.name}": ${upErr.message}`);
+      }
+      const { error: evErr } = await sb.from("evidencias").insert({
+        reporte_id: nuevo.id,
+        nombre_archivo: file.name,
+        ruta_storage: path,
+        tipo_mime: file.type || "image/jpeg",
+        tamano_bytes: file.size,
+        subido_por: currentUser.id,
+      });
+      if (evErr) {
+        console.error("Error registrando metadatos de evidencia:", evErr);
       }
     }
 
@@ -821,18 +828,22 @@ export const DataService = {
     for (const file of files) {
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
       const path = `acciones/${accionId}/${Date.now()}_${safeName}`;
-      const { error: upErr } = await sb.storage.from(APP_CONFIG.STORAGE_BUCKET).upload(path, file);
-      if (!upErr) {
-        await sb.from("evidencias").insert({
-          reporte_id: updated.reporte_id,
-          accion_id: accionId,
-          nombre_archivo: file.name,
-          ruta_storage: path,
-          tipo_mime: file.type,
-          tamano_bytes: file.size,
-          subido_por: currentUser.id,
-        });
+      const { error: upErr } = await sb.storage
+        .from(APP_CONFIG.STORAGE_BUCKET)
+        .upload(path, file, { contentType: file.type || "image/jpeg", upsert: false });
+      if (upErr) {
+        console.error("Error subiendo evidencia de acción:", upErr);
+        throw new Error(`Error subiendo soporte "${file.name}": ${upErr.message}`);
       }
+      await sb.from("evidencias").insert({
+        reporte_id: updated.reporte_id,
+        accion_id: accionId,
+        nombre_archivo: file.name,
+        ruta_storage: path,
+        tipo_mime: file.type || "image/jpeg",
+        tamano_bytes: file.size,
+        subido_por: currentUser.id,
+      });
     }
 
     return updated;

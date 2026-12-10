@@ -33,7 +33,7 @@ export function calcularMetricasSPI(reportes) {
   }).length;
 
   const porcentajeATiempo =
-    totalAcciones > 0 ? Math.round((cumplidasATiempo / totalAcciones) * 100) : 100;
+    totalAcciones > 0 ? Math.round((cumplidasATiempo / totalAcciones) * 100) : null;
 
   // Reportes por mes (últimos 6 meses)
   const mesesMap = new Map();

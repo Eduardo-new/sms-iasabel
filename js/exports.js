@@ -66,7 +66,7 @@ export function exportHistorialExcel(reportes, auditoria = []) {
     { Indicador: "Riesgos Intolerables Activos", Valor: spi.intolerablesActivos },
     { Indicador: "Total de Acciones Correctivas", Valor: spi.totalAcciones },
     { Indicador: "Acciones Vencidas", Valor: spi.vencidas },
-    { Indicador: "% Acciones Cerradas a Tiempo", Valor: `${spi.porcentajeATiempo}%` },
+    { Indicador: "% Acciones Cerradas a Tiempo", Valor: spi.porcentajeATiempo === null ? "N/A" : `${spi.porcentajeATiempo}%` },
   ];
   const wsSPI = window.XLSX.utils.json_to_sheet(rowsSPI);
   window.XLSX.utils.book_append_sheet(wb, wsSPI, "Indicadores_SPI");
@@ -166,7 +166,7 @@ export async function exportHistorialPDF(reportes, tituloInforme = "Informe de G
       spi.cerrados,
       spi.intolerablesActivos,
       spi.vencidas,
-      `${spi.porcentajeATiempo}%`,
+      spi.porcentajeATiempo === null ? "N/A" : `${spi.porcentajeATiempo}%`,
     ]],
     theme: "grid",
     headStyles: { fillColor: [37, 99, 235], textColor: 255, fontSize: 8.5, halign: "center" },
